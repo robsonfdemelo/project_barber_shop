@@ -1,5 +1,6 @@
 "use client"
 
+import { shopDate, shopTime } from "../_lib/slots"
 import { Prisma } from "@prisma/client"
 import { Avatar, AvatarImage } from "./ui/avatar"
 import { Badge } from "./ui/badge"
@@ -35,7 +36,9 @@ import BookingSummary from "./booking-summary"
 
 interface BookingItemProps {
   booking: Prisma.BookingGetPayload<{
-    include: {
+    select: {
+      id: true
+      date: true
       service: {
         include: {
           barbershop: true
@@ -51,7 +54,9 @@ const BookingItem = ({ booking }: BookingItemProps) => {
   const {
     service: { barbershop },
   } = booking
-  const isConfirmed = isFuture(booking.date)
+  const date = new Date(booking.date)
+  const local = new Date(shopDate(date) + "T" + shopTime(date))
+  const isConfirmed = isFuture(date)
   const handleCancelBooking = async () => {
     try {
       await deleteBooking(booking.id)
@@ -90,13 +95,13 @@ const BookingItem = ({ booking }: BookingItemProps) => {
             {/* DIREITA */}
             <div className="flex flex-col items-center justify-center border-l-2 border-solid px-5">
               <p className="text-sm capitalize">
-                {format(booking.date, "MMMM", { locale: ptBR })}
+                {format(local, "MMMM", { locale: ptBR })}
               </p>
               <p className="text-2xl">
-                {format(booking.date, "dd", { locale: ptBR })}
+                {format(local, "dd", { locale: ptBR })}
               </p>
               <p className="text-sm">
-                {format(booking.date, "HH:mm", { locale: ptBR })}
+                {format(local, "HH:mm", { locale: ptBR })}
               </p>
             </div>
           </CardContent>
@@ -140,7 +145,7 @@ const BookingItem = ({ booking }: BookingItemProps) => {
             <BookingSummary
               barbershop={barbershop}
               service={booking.service}
-              selectedDate={booking.date}
+              selectedDate={local}
             />
           </div>
 

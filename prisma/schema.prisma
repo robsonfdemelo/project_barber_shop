@@ -83,12 +83,18 @@ model BarbershopService {
 }
 
 model Booking {
-  id        String            @id @default(uuid())
-  userId    String
-  user      User              @relation(fields: [userId], references: [id])
-  serviceId String
-  service   BarbershopService @relation(fields: [serviceId], references: [id])
-  date      DateTime
-  createdAt DateTime          @default(now())
-  updatedAt DateTime          @updatedAt
+  id         String            @id @default(uuid())
+  userId     String?
+  user       User?             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  serviceId  String
+  service    BarbershopService @relation(fields: [serviceId], references: [id])
+  date       DateTime
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  guestName  String?
+  guestPhone String?
+  guestHash  String?
+
+  @@index([guestHash, date])
+  @@index([date])
 }
