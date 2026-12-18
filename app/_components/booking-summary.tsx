@@ -4,7 +4,7 @@ import { Barbershop, BarbershopService } from "@prisma/client"
 import { ptBR } from "date-fns/locale"
 
 interface BookingSummaryProps {
-  service: Pick<BarbershopService, "name" | "price">
+  service: { name: string; price: BarbershopService["price"] | string }
   barbershop: Pick<Barbershop, "name">
   selectedDate: Date
 }

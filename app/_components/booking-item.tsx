@@ -1,6 +1,7 @@
 "use client"
 
 import { shopDate, shopTime } from "../_lib/slots"
+import { money } from "../_constants/search"
 import { Prisma } from "@prisma/client"
 import { Avatar, AvatarImage } from "./ui/avatar"
 import { Badge } from "./ui/badge"
@@ -38,6 +39,10 @@ interface BookingItemProps {
   booking: Prisma.BookingGetPayload<{
     select: {
       id: true
+      cancelledAt: true
+      completedAt: true
+      duration: true
+      priceCents: true
       date: true
       service: {
         include: {
@@ -56,7 +61,16 @@ const BookingItem = ({ booking }: BookingItemProps) => {
   } = booking
   const date = new Date(booking.date)
   const local = new Date(shopDate(date) + "T" + shopTime(date))
-  const isConfirmed = isFuture(date)
+  const isConfirmed =
+    !booking.cancelledAt && !booking.completedAt && isFuture(date)
+  const label = booking.cancelledAt
+    ? "Cancelado"
+    : booking.completedAt
+      ? "Finalizado"
+      : isConfirmed
+        ? "Confirmado"
+        : "Horário passado"
+  const cost = booking.priceCents ?? 0
   const handleCancelBooking = async () => {
     try {
       await deleteBooking(booking.id)
@@ -81,9 +95,12 @@ const BookingItem = ({ booking }: BookingItemProps) => {
                 className="w-fit"
                 variant={isConfirmed ? "default" : "secondary"}
               >
-                {isConfirmed ? "Confirmado" : "Finalizado"}
+                {label}
               </Badge>
               <h3 className="font-semibold">{booking.service.name}</h3>
+              <span className="text-xs text-stone-300">
+                {booking.duration} min · {money(cost)}
+              </span>
 
               <div className="flex items-center gap-2">
                 <Avatar className="h-6 w-6">
@@ -118,13 +135,13 @@ const BookingItem = ({ booking }: BookingItemProps) => {
             className="w-fit"
             variant={isConfirmed ? "default" : "secondary"}
           >
-            {isConfirmed ? "Confirmado" : "Finalizado"}
+            {label}
           </Badge>
 
           <div className="mb-3 mt-6">
             <BookingSummary
               barbershop={barbershop}
-              service={booking.service}
+              service={{ ...booking.service, price: String(cost / 100) }}
               selectedDate={local}
             />
           </div>

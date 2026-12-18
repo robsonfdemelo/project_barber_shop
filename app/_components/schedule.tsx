@@ -8,34 +8,37 @@ import { ptBR } from "date-fns/locale"
 import { Check, Clock } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { quickSearchOptions } from "../_constants/search"
+import type { calendar } from "../_lib/availability"
+import { money } from "../_constants/search"
 import { getBookings } from "../_actions/get-bookings"
 import { createBooking } from "../_actions/create-booking"
-import { times, slot, shopDate } from "../_lib/slots"
+import { slot, shopDate } from "../_lib/slots"
 import { Button } from "./ui/button"
 import { Input } from "./ui/input"
 
-export default function Schedule() {
+export default function Schedule({
+  open,
+  closed,
+  services,
+}: Awaited<ReturnType<typeof calendar>>) {
   const router = useRouter()
-  const [service, choose] = useState(quickSearchOptions[0])
+  const [id, choose] = useState(services[0].id)
+  const service = services.find((s) => s.id === id)!
   const [date, setDate] = useState<Date>()
   const [time, setTime] = useState("")
-  const [taken, setTaken] = useState<string[] | null>(null)
+  const [options, setOptions] = useState<string[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [revision, reload] = useState(0)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState("")
   const day = date && format(date, "yyyy-MM-dd")
   const today = new Date(shopDate(new Date()) + "T00:00:00")
-  const available =
-    day && taken
-      ? times.filter(
-          (t) => !taken.includes(t) && slot(day, t).getTime() > Date.now(),
-        )
-      : []
+  const available = day
+    ? (options?.filter((t) => slot(day, t).getTime() > Date.now()) ?? [])
+    : []
   function resetSlots() {
     setTime("")
-    setTaken(null)
+    setOptions(null)
     setFailed(false)
     setMessage("")
     reload((n) => n + 1)
@@ -45,7 +48,7 @@ export default function Schedule() {
     let active = true
     getBookings(day, service.id)
       .then((rows) => {
-        if (active) setTaken(rows)
+        if (active) setOptions(rows)
       })
       .catch(() => {
         if (active) setFailed(true)
@@ -64,6 +67,7 @@ export default function Schedule() {
     try {
       const error = await createBooking({
         serviceId: service.id,
+        cents: service.cents,
         date: slot(day, time),
         name: String(fields.get("name")),
         phone: String(fields.get("phone")),
@@ -105,12 +109,8 @@ export default function Schedule() {
           <p className="mb-4 mt-2 text-sm text-stone-400">
             Escolha o serviço e um dia no calendário.
           </p>
-          <div
-            role="group"
-            aria-label="Serviço"
-            className="grid grid-cols-2 gap-3"
-          >
-            {quickSearchOptions.map((item) => (
+          <div role="group" aria-label="Serviço" className="grid gap-2">
+            {services.map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -118,15 +118,16 @@ export default function Schedule() {
                 aria-pressed={item.id === service.id}
                 onClick={() => {
                   if (service !== item) {
-                    choose(item)
+                    choose(item.id)
                     resetSlots()
                   }
                 }}
                 className="flex items-center gap-3 rounded-xl border bg-card px-4 py-4 font-semibold hover:border-primary aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
               >
                 <Image src={item.imageUrl} width={23} height={23} alt="" />
-                {item.title}
-                {service === item && <Check size={16} className="ml-auto" />}
+                <span className="text-left">{item.title}</span>
+                <span className="ml-auto text-sm">{money(item.cents)}</span>
+                {service === item && <Check size={16} />}
               </button>
             ))}
           </div>
@@ -138,7 +139,12 @@ export default function Schedule() {
             today={today}
             defaultMonth={today}
             startMonth={today}
-            disabled={saving ? true : { before: today }}
+            disabled={(d) =>
+              saving ||
+              d < today ||
+              !open[(d.getDay() + 6) % 7] ||
+              closed.includes(format(d, "yyyy-MM-dd"))
+            }
             selected={date}
             onSelect={(d) => {
               setDate(d)
@@ -152,12 +158,12 @@ export default function Schedule() {
             </h2>
             <div aria-live="polite" className="mt-3 text-sm text-stone-400">
               {!date ? (
-                "Selecione uma data para ver os horários."
+                "Selecione um dia habilitado para ver os horários."
               ) : failed ? (
                 <Button variant="outline" onClick={resetSlots}>
                   Tentar novamente
                 </Button>
-              ) : !taken ? (
+              ) : !options ? (
                 "Consultando agenda…"
               ) : !available.length ? (
                 "Sem horários livres neste dia. Escolha outra data."
@@ -188,7 +194,8 @@ export default function Schedule() {
               className="mt-5 space-y-4 border-t pt-5 text-sm"
             >
               <strong>
-                {service.title} · {format(date, "dd/MM/yyyy")} às {time}
+                {service.title} · {money(service.cents)} ·{" "}
+                {format(date, "dd/MM/yyyy")} às {time}
               </strong>
               <label className="block">
                 Nome

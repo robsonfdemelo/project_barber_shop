@@ -86,6 +86,7 @@ const ServiceItem = ({ service, barbershop }: ServiceItemProps) => {
       if (!day || !selectedTime || saving) return
       setSaving(true)
       const error = await createBooking({
+        cents: Math.round(Number(service.price)*100),
         serviceId: service.id,
         name,
         phone,

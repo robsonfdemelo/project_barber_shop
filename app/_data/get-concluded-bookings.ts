@@ -3,17 +3,23 @@ import { guestHash } from "../_lib/guest"
 import { db } from "../_lib/prisma"
 
 export const getConcludedBookings = async () => {
-  const hash = guestHash()
+  const hash = await guestHash()
   if (!hash) return []
   return db.booking.findMany({
     where: {
       guestHash: hash,
-      date: {
-        lt: new Date(),
-      },
+      OR: [
+        { date: { lt: new Date() } },
+        { cancelledAt: { not: null } },
+        { completedAt: { not: null } },
+      ],
     },
     select: {
       id: true,
+      cancelledAt: true,
+      completedAt: true,
+      duration: true,
+      priceCents: true,
       date: true,
       service: {
         include: {
@@ -22,7 +28,7 @@ export const getConcludedBookings = async () => {
       },
     },
     orderBy: {
-      date: "asc",
+      date: "desc",
     },
   })
 }
