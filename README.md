@@ -10,11 +10,10 @@ Configure DATABASE_URL em .env para um PostgreSQL local vazio e exclusivo de des
 npm ci
 npx prisma generate
 npx prisma db push
-npx prisma db seed
 npm run dev
 ```
 
-Abra http://localhost:3000. O seed inclui várias barbearias de demonstração. Use-o somente em uma base de testes vazia.
+Abra http://localhost:3000. A primeira reserva cria a Filip’s e o serviço selecionado automaticamente. Não rode o seed antigo de demonstração. Até configurar os preços, o sistema grava zero como valor provisório e oculta esse valor na tela.
 
 ## Bancos já existentes
 

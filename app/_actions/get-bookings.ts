@@ -1,5 +1,6 @@
 "use server"
 
+import { shopId, quickSearchOptions } from "../_constants/search"
 import { db } from "../_lib/prisma"
 import { shopTime, slot } from "../_lib/slots"
 
@@ -10,13 +11,11 @@ export async function getBookings(day: string, serviceId: string) {
     typeof serviceId !== "string"
   )
     throw new Error("Consulta inválida")
-  const service = await db.barbershopService.findUnique({
-    where: { id: serviceId },
-  })
-  if (!service) throw new Error("Serviço indisponível")
+  if (!quickSearchOptions.some((item) => item.id === serviceId))
+    throw new Error("Serviço indisponível")
   const bookings = await db.booking.findMany({
     where: {
-      service: { barbershopId: service.barbershopId },
+      service: { barbershopId: shopId },
       date: { gte: slot(day, "00:00"), lte: slot(day, "23:59") },
     },
     select: { date: true },

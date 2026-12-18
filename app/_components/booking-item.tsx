@@ -16,7 +16,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "./ui/sheet"
-import Image from "next/image"
+
 import PhoneItem from "./phone-item"
 import { Button } from "./ui/button"
 import {
@@ -107,32 +107,12 @@ const BookingItem = ({ booking }: BookingItemProps) => {
           </CardContent>
         </Card>
       </SheetTrigger>
-      <SheetContent className="w-[85%]">
+      <SheetContent className="w-[90%] overflow-y-auto">
         <SheetHeader>
           <SheetTitle className="text-left">Informações da Reserva</SheetTitle>
         </SheetHeader>
 
-        <div className="relative mt-6 flex h-[180px] w-full items-end">
-          <Image
-            alt={`Mapa da barbearia ${booking.service.barbershop.name}`}
-            src="/map.png"
-            fill
-            className="rounded-xl object-cover"
-          />
-
-          <Card className="z-50 mx-5 mb-3 w-full rounded-xl">
-            <CardContent className="flex items-center gap-3 px-5 py-3">
-              <Avatar>
-                <AvatarImage src={barbershop.imageUrl} />
-              </Avatar>
-              <div>
-                <h3 className="font-bold">{barbershop.name}</h3>
-                <p className="text-xs">{barbershop.address}</p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
+        {barbershop.address && <p>{barbershop.address}</p>}
         <div className="mt-6">
           <Badge
             className="w-fit"
@@ -164,7 +144,7 @@ const BookingItem = ({ booking }: BookingItemProps) => {
             </SheetClose>
             {isConfirmed && (
               <Dialog>
-                <DialogTrigger className="w-full">
+                <DialogTrigger asChild className="w-full">
                   <Button variant="destructive" className="w-full">
                     Cancelar Reserva
                   </Button>
@@ -183,7 +163,7 @@ const BookingItem = ({ booking }: BookingItemProps) => {
                         Voltar
                       </Button>
                     </DialogClose>
-                    <DialogClose className="w-full">
+                    <DialogClose asChild className="w-full">
                       <Button
                         variant="destructive"
                         onClick={handleCancelBooking}
