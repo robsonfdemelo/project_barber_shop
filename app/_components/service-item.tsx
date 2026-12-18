@@ -1,6 +1,6 @@
 "use client"
 
-import { Barbershop, BarbershopService, Booking } from "@prisma/client"
+import { Barbershop, BarbershopService } from "@prisma/client"
 import Image from "next/image"
 import { Button } from "./ui/button"
 import { Card, CardContent } from "./ui/card"
@@ -13,14 +13,13 @@ import {
 } from "./ui/sheet"
 
 import { ptBR } from "date-fns/locale"
-import { useEffect, useMemo, useState } from "react"
-import { isPast, isToday, set } from "date-fns"
+import { useEffect, useState } from "react"
+import { format } from "date-fns"
+import { times, slot, shopDate } from "../_lib/slots"
+import { Input } from "./ui/input"
 import { createBooking } from "../_actions/create-booking"
-import { useSession } from "next-auth/react"
 import { toast } from "sonner"
 import { getBookings } from "../_actions/get-bookings"
-import { Dialog, DialogContent } from "./ui/dialog"
-import SignInDialog from "./sign-in-dialog"
 import BookingSummary from "./booking-summary"
 import { useRouter } from "next/navigation"
 import { Calendar } from "./ui/calendar"
@@ -30,103 +29,51 @@ interface ServiceItemProps {
   barbershop: Pick<Barbershop, "name">
 }
 
-const TIME_LIST = [
-  "08:00",
-  "08:30",
-  "09:00",
-  "09:30",
-  "10:00",
-  "10:30",
-  "11:00",
-  "11:30",
-  "12:00",
-  "12:30",
-  "13:00",
-  "13:30",
-  "14:00",
-  "14:30",
-  "15:00",
-  "15:30",
-  "16:00",
-  "16:30",
-  "17:00",
-  "17:30",
-  "18:00",
-]
-
-interface GetTimeListProps {
-  bookings: Booking[]
-  selectedDay: Date
-}
-
-const getTimeList = ({ bookings, selectedDay }: GetTimeListProps) => {
-  return TIME_LIST.filter((time) => {
-    const hour = Number(time.split(":")[0])
-    const minutes = Number(time.split(":")[1])
-
-    const timeIsOnThePast = isPast(set(new Date(), { hours: hour, minutes }))
-    if (timeIsOnThePast && isToday(selectedDay)) {
-      return false
-    }
-
-    const hasBookingOnCurrentTime = bookings.some(
-      (booking) =>
-        booking.date.getHours() === hour &&
-        booking.date.getMinutes() === minutes,
-    )
-    if (hasBookingOnCurrentTime) {
-      return false
-    }
-    return true
-  })
-}
-
 const ServiceItem = ({ service, barbershop }: ServiceItemProps) => {
-  const { data } = useSession()
   const router = useRouter()
-  const [signInDialogIsOpen, setSignInDialogIsOpen] = useState(false)
-  const [selectedDay, setSelectedDay] = useState<Date | undefined>(undefined)
-  const [selectedTime, setSelectedTime] = useState<string | undefined>(
-    undefined,
-  )
-  const [dayBookings, setDayBookings] = useState<Booking[]>([])
+  const [name, setName] = useState("")
+  const [phone, setPhone] = useState("")
+  const [saving, setSaving] = useState(false)
+  const [selectedDay, setSelectedDay] = useState<Date>()
+  const [selectedTime, setSelectedTime] = useState<string>()
+  const [busy, setBusy] = useState<string[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [revision, refresh] = useState(0)
+  const day = selectedDay && format(selectedDay, "yyyy-MM-dd")
   const [bookingSheetIsOpen, setBookingSheetIsOpen] = useState(false)
 
   useEffect(() => {
-    const fetch = async () => {
-      if (!selectedDay) return
-      const bookings = await getBookings({
-        date: selectedDay,
-        serviceId: service.id,
+    if (!day) return
+    let active = true
+    setFailed(false)
+    getBookings(day, service.id)
+      .then((rows) => {
+        if (active) setBusy(rows)
       })
-      setDayBookings(bookings)
+      .catch(() => {
+        if (active) setFailed(true)
+      })
+    return () => {
+      active = false
     }
-    fetch()
-  }, [selectedDay, service.id])
+  }, [day, service.id, revision])
 
-  const selectedDate = useMemo(() => {
-    if (!selectedDay || !selectedTime) return
-    return set(selectedDay, {
-      hours: Number(selectedTime?.split(":")[0]),
-      minutes: Number(selectedTime?.split(":")[1]),
-    })
-  }, [selectedDay, selectedTime])
-
-  const handleBookingClick = () => {
-    if (data?.user) {
-      return setBookingSheetIsOpen(true)
-    }
-    return setSignInDialogIsOpen(true)
-  }
-
+  const selectedDate =
+    day && selectedTime ? new Date(day + "T" + selectedTime) : undefined
+  const handleBookingClick = () => setBookingSheetIsOpen(true)
   const handleBookingSheetOpenChange = () => {
     setSelectedDay(undefined)
     setSelectedTime(undefined)
-    setDayBookings([])
+    setBusy(null)
+    setName("")
+    setPhone("")
     setBookingSheetIsOpen(false)
   }
 
   const handleDateSelect = (date: Date | undefined) => {
+    if (date?.getTime() === selectedDay?.getTime()) return
+    setBusy(null)
+    setSelectedTime(undefined)
     setSelectedDay(date)
   }
 
@@ -136,11 +83,21 @@ const ServiceItem = ({ service, barbershop }: ServiceItemProps) => {
 
   const handleCreateBooking = async () => {
     try {
-      if (!selectedDate) return
-      await createBooking({
+      if (!day || !selectedTime || saving) return
+      setSaving(true)
+      const error = await createBooking({
         serviceId: service.id,
-        date: selectedDate,
+        name,
+        phone,
+        date: slot(day, selectedTime),
       })
+      if (error) {
+        toast.error(error)
+        setSelectedTime(undefined)
+        setBusy(null)
+        refresh((n) => n + 1)
+        return
+      }
       handleBookingSheetOpenChange()
       toast.success("Reserva criada com sucesso!", {
         action: {
@@ -151,17 +108,18 @@ const ServiceItem = ({ service, barbershop }: ServiceItemProps) => {
     } catch (error) {
       console.error(error)
       toast.error("Erro ao criar reserva!")
+    } finally {
+      setSaving(false)
     }
   }
 
-  const timeList = useMemo(() => {
-    if (!selectedDay) return []
-    return getTimeList({
-      bookings: dayBookings,
-      selectedDay,
-    })
-  }, [dayBookings, selectedDay])
-
+  const timeList =
+    day && busy
+      ? times.filter(
+          (time) =>
+            !busy.includes(time) && slot(day, time).getTime() > Date.now(),
+        )
+      : []
   return (
     <>
       <Card>
@@ -197,7 +155,7 @@ const ServiceItem = ({ service, barbershop }: ServiceItemProps) => {
                   Reservar
                 </Button>
 
-                <SheetContent className="px-0">
+                <SheetContent className="overflow-y-auto px-0">
                   <SheetHeader>
                     <SheetTitle>Fazer Reserva</SheetTitle>
                   </SheetHeader>
@@ -208,7 +166,9 @@ const ServiceItem = ({ service, barbershop }: ServiceItemProps) => {
                       locale={ptBR}
                       selected={selectedDay}
                       onSelect={handleDateSelect}
-                      fromDate={new Date()}
+                      disabled={(date) =>
+                        format(date, "yyyy-MM-dd") < shopDate(new Date())
+                      }
                       classNames={{
                         head_row: "flex",
                         head_cell:
@@ -226,7 +186,13 @@ const ServiceItem = ({ service, barbershop }: ServiceItemProps) => {
 
                   {selectedDay && (
                     <div className="flex gap-3 overflow-x-auto border-b border-solid p-5 [&::-webkit-scrollbar]:hidden">
-                      {timeList.length > 0 ? (
+                      {failed ? (
+                        <Button onClick={() => refresh((n) => n + 1)}>
+                          Tentar novamente
+                        </Button>
+                      ) : !busy ? (
+                        <p>Buscando horários…</p>
+                      ) : timeList.length > 0 ? (
                         timeList.map((time) => (
                           <Button
                             key={time}
@@ -248,7 +214,33 @@ const ServiceItem = ({ service, barbershop }: ServiceItemProps) => {
                   )}
 
                   {selectedDate && (
-                    <div className="p-5">
+                    <div className="p-5 space-y-4">
+                      <label className="block text-sm">
+                        Nome
+                        <Input
+                          autoComplete="name"
+                          required
+                          maxLength={100}
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                        />
+                      </label>
+                      <label className="block text-sm">
+                        WhatsApp com DDD
+                        <Input
+                          type="tel"
+                          autoComplete="tel"
+                          placeholder="(62) 99999-9999"
+                          required
+                          maxLength={24}
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                        />
+                      </label>
+                      <p className="text-xs text-gray-400">
+                        Para consultar ou cancelar, volte a Agendamentos neste
+                        navegador e mantenha os cookies.
+                      </p>
                       <BookingSummary
                         barbershop={barbershop}
                         service={service}
@@ -260,9 +252,14 @@ const ServiceItem = ({ service, barbershop }: ServiceItemProps) => {
                   <SheetFooter className="mt-5 px-5">
                     <Button
                       onClick={handleCreateBooking}
-                      disabled={!selectedDay || !selectedTime}
+                      disabled={
+                        saving ||
+                        !selectedTime ||
+                        name.trim().length < 2 ||
+                        !phone.trim()
+                      }
                     >
-                      Confirmar
+                      {saving ? "Reservando…" : "Confirmar reserva"}
                     </Button>
                   </SheetFooter>
                 </SheetContent>
@@ -271,15 +268,6 @@ const ServiceItem = ({ service, barbershop }: ServiceItemProps) => {
           </div>
         </CardContent>
       </Card>
-
-      <Dialog
-        open={signInDialogIsOpen}
-        onOpenChange={(open) => setSignInDialogIsOpen(open)}
-      >
-        <DialogContent className="w-[90%]">
-          <SignInDialog />
-        </DialogContent>
-      </Dialog>
     </>
   )
 }

@@ -1,20 +1,20 @@
-"use server"
+import { guestHash } from "../_lib/guest"
 
-import { getServerSession } from "next-auth"
 import { db } from "../_lib/prisma"
-import { authOptions } from "../_lib/auth"
 
 export const getConcludedBookings = async () => {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) return []
+  const hash = guestHash()
+  if (!hash) return []
   return db.booking.findMany({
     where: {
-      userId: (session.user as any).id,
+      guestHash: hash,
       date: {
         lt: new Date(),
       },
     },
-    include: {
+    select: {
+      id: true,
+      date: true,
       service: {
         include: {
           barbershop: true,
