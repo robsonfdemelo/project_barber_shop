@@ -13,8 +13,8 @@
     --popover: 228 9% 11%;
     --popover-foreground: 210 40% 98%;
 
-    --primary: 252 100% 69%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 36 61% 69%;
+    --primary-foreground: 30 10% 8%;
 
     --secondary: 228 6% 16%;
     --secondary-foreground: 210 40% 98%;
@@ -46,4 +46,35 @@
   body {
     @apply h-full bg-background text-foreground;
   }
+}
+
+.schedule .rdp-root {
+  --rdp-accent-color: hsl(var(--primary));
+  --rdp-day-height: 42px;
+  --rdp-day_button-height: 38px;
+  --rdp-day_button-width: min(38px, 10vw);
+  --rdp-disabled-opacity: 0.32;
+}
+.schedule .rdp-months {
+  max-width: none;
+  display: block;
+}
+.schedule .rdp-month_grid {
+  width: 100%;
+  table-layout: fixed;
+}
+.schedule .rdp-day_button {
+  margin: auto;
+}
+.schedule .rdp-caption_label {
+  text-transform: capitalize;
+  font-size: 1rem;
+}
+.schedule .rdp-selected .rdp-day_button {
+  background: hsl(var(--primary));
+  color: #151515;
+  font-size: 1rem;
+}
+.schedule .rdp-day_button:enabled:hover {
+  outline: 1px solid hsl(var(--primary));
 }

@@ -83,6 +83,10 @@ model BarbershopService {
 }
 
 model Booking {
+  cancelledAt DateTime?
+  completedAt DateTime?
+  duration Int @default(30)
+  priceCents Int?
   id         String            @id @default(uuid())
   userId     String?
   user       User?             @relation(fields: [userId], references: [id], onDelete: Restrict)
@@ -97,4 +101,29 @@ model Booking {
 
   @@index([guestHash, date])
   @@index([date])
+}
+
+model WorkWeek {
+  professional String @id
+  rules Json
+}
+
+model DayBlock {
+  professional String
+  day String
+  closed Boolean
+  times String[]
+  @@id([professional,day])
+}
+
+model OwnerSession {
+  hash String @id
+  expiresAt DateTime
+}
+
+model OwnerCredential {
+  id           String   @id
+  passwordHash String?
+  failures     Int      @default(0)
+  windowStart  DateTime @default(now())
 }

@@ -1,6 +1,7 @@
 "use client"
 
 import { shopDate, shopTime } from "../_lib/slots"
+import { money } from "../_constants/search"
 import { Prisma } from "@prisma/client"
 import { Avatar, AvatarImage } from "./ui/avatar"
 import { Badge } from "./ui/badge"
@@ -16,7 +17,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "./ui/sheet"
-import Image from "next/image"
+
 import PhoneItem from "./phone-item"
 import { Button } from "./ui/button"
 import {
@@ -38,6 +39,10 @@ interface BookingItemProps {
   booking: Prisma.BookingGetPayload<{
     select: {
       id: true
+      cancelledAt: true
+      completedAt: true
+      duration: true
+      priceCents: true
       date: true
       service: {
         include: {
@@ -56,7 +61,16 @@ const BookingItem = ({ booking }: BookingItemProps) => {
   } = booking
   const date = new Date(booking.date)
   const local = new Date(shopDate(date) + "T" + shopTime(date))
-  const isConfirmed = isFuture(date)
+  const isConfirmed =
+    !booking.cancelledAt && !booking.completedAt && isFuture(date)
+  const label = booking.cancelledAt
+    ? "Cancelado"
+    : booking.completedAt
+      ? "Finalizado"
+      : isConfirmed
+        ? "Confirmado"
+        : "Horário passado"
+  const cost = booking.priceCents ?? 0
   const handleCancelBooking = async () => {
     try {
       await deleteBooking(booking.id)
@@ -81,9 +95,12 @@ const BookingItem = ({ booking }: BookingItemProps) => {
                 className="w-fit"
                 variant={isConfirmed ? "default" : "secondary"}
               >
-                {isConfirmed ? "Confirmado" : "Finalizado"}
+                {label}
               </Badge>
               <h3 className="font-semibold">{booking.service.name}</h3>
+              <span className="text-xs text-stone-300">
+                {booking.duration} min{cost > 0 && " · " + money(cost)}
+              </span>
 
               <div className="flex items-center gap-2">
                 <Avatar className="h-6 w-6">
@@ -107,44 +124,24 @@ const BookingItem = ({ booking }: BookingItemProps) => {
           </CardContent>
         </Card>
       </SheetTrigger>
-      <SheetContent className="w-[85%]">
+      <SheetContent className="w-[90%] overflow-y-auto">
         <SheetHeader>
           <SheetTitle className="text-left">Informações da Reserva</SheetTitle>
         </SheetHeader>
 
-        <div className="relative mt-6 flex h-[180px] w-full items-end">
-          <Image
-            alt={`Mapa da barbearia ${booking.service.barbershop.name}`}
-            src="/map.png"
-            fill
-            className="rounded-xl object-cover"
-          />
-
-          <Card className="z-50 mx-5 mb-3 w-full rounded-xl">
-            <CardContent className="flex items-center gap-3 px-5 py-3">
-              <Avatar>
-                <AvatarImage src={barbershop.imageUrl} />
-              </Avatar>
-              <div>
-                <h3 className="font-bold">{barbershop.name}</h3>
-                <p className="text-xs">{barbershop.address}</p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
+        {barbershop.address && <p>{barbershop.address}</p>}
         <div className="mt-6">
           <Badge
             className="w-fit"
             variant={isConfirmed ? "default" : "secondary"}
           >
-            {isConfirmed ? "Confirmado" : "Finalizado"}
+            {label}
           </Badge>
 
           <div className="mb-3 mt-6">
             <BookingSummary
               barbershop={barbershop}
-              service={booking.service}
+              service={{ ...booking.service, price: String(cost / 100) }}
               selectedDate={local}
             />
           </div>
@@ -164,7 +161,7 @@ const BookingItem = ({ booking }: BookingItemProps) => {
             </SheetClose>
             {isConfirmed && (
               <Dialog>
-                <DialogTrigger className="w-full">
+                <DialogTrigger asChild className="w-full">
                   <Button variant="destructive" className="w-full">
                     Cancelar Reserva
                   </Button>
@@ -183,7 +180,7 @@ const BookingItem = ({ booking }: BookingItemProps) => {
                         Voltar
                       </Button>
                     </DialogClose>
-                    <DialogClose className="w-full">
+                    <DialogClose asChild className="w-full">
                       <Button
                         variant="destructive"
                         onClick={handleCancelBooking}
