@@ -9,11 +9,28 @@ import {
   validDay,
   weekSchema,
 } from "../_lib/availability"
-import { signedIn, startSession, endSession } from "./session"
+import { signedIn, startSession, endSession, rotatePassword } from "./session"
 export async function login(form: FormData) {
-  const ok = await startSession(String(form.get("password")))
-  if (!ok) await new Promise((resolve) => setTimeout(resolve, 600))
-  redirect(ok ? "/admin" : "/admin?status=invalid")
+  const status = await startSession(String(form.get("password") || ""))
+  redirect(status === "ok" ? "/admin" : "/admin?status=" + status)
+}
+export async function changePassword(form: FormData) {
+  if (!(await signedIn())) redirect("/admin")
+  const field = (name: string) => {
+    const value = form.get(name)
+    return typeof value === "string" ? value : ""
+  }
+  const status = await rotatePassword(
+    field("current"),
+    field("next"),
+    field("confirm"),
+  )
+  if (status === "expired") redirect("/admin")
+  if (status === "changed") {
+    revalidatePath("/admin", "layout")
+    redirect("/admin?status=changed")
+  }
+  redirect("/admin/senha?status=" + status)
 }
 export async function logout() {
   await endSession()
@@ -54,7 +71,8 @@ export async function saveWeek(form: FormData) {
       until: form.get("until" + i),
     })),
   )
-  if (!rules.success) finish(day, "error" + String(rules.error.issues[0].path[0]))
+  if (!rules.success)
+    finish(day, "error" + String(rules.error.issues[0].path[0]))
   await db.workWeek.upsert({
     where: { professional },
     create: { professional, rules: rules.data },

@@ -120,3 +120,10 @@ model OwnerSession {
   hash String @id
   expiresAt DateTime
 }
+
+model OwnerCredential {
+  id           String    @id
+  passwordHash String?
+  failures     Int       @default(0)
+  windowStart  DateTime  @default(now())
+}

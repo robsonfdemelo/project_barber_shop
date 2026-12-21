@@ -125,8 +125,10 @@ export default function Schedule({
                 className="flex items-center gap-3 rounded-xl border bg-card px-4 py-4 font-semibold hover:border-primary aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
               >
                 <Image src={item.imageUrl} width={23} height={23} alt="" />
-                <span className="text-left">{item.title}</span>
-                <span className="ml-auto text-sm">{money(item.cents)}</span>
+                <span className="flex-1 text-left">{item.title}</span>
+                {item.cents > 0 && (
+                  <span className="text-sm">{money(item.cents)}</span>
+                )}
                 {service === item && <Check size={16} />}
               </button>
             ))}
@@ -194,7 +196,8 @@ export default function Schedule({
               className="mt-5 space-y-4 border-t pt-5 text-sm"
             >
               <strong>
-                {service.title} · {money(service.cents)} ·{" "}
+                {service.title}
+                {service.cents > 0 && " · " + money(service.cents)} ·{" "}
                 {format(date, "dd/MM/yyyy")} às {time}
               </strong>
               <label className="block">

@@ -20,4 +20,4 @@ export const money = (cents: number) =>
         style: "currency",
         currency: "BRL",
       })
-    : "A consultar"
+    : ""

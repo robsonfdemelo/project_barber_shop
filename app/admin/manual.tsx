@@ -27,7 +27,8 @@ export default function Manual({
         >
           {options.map((o) => (
             <option key={o.id} value={o.id + ":" + o.cents}>
-              {o.title} · {money(o.cents)}
+              {o.title}
+              {o.cents > 0 && " · " + money(o.cents)}
             </option>
           ))}
         </select>

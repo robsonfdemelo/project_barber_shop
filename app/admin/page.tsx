@@ -69,7 +69,7 @@ export default async function Admin({
         {brand}
         <form action={login} className={card}>
           <h1 className="text-xl">Área do barbeiro</h1>
-          {configured() ? (
+          {(await configured()) ? (
             <>
               <label className="block">
                 Senha
@@ -82,6 +82,16 @@ export default async function Admin({
                 />
               </label>
               {status === "invalid" && <p role="alert">Senha incorreta.</p>}
+              {status === "limited" && (
+                <p role="alert">
+                  Muitas tentativas. Aguarde um minuto e tente novamente.
+                </p>
+              )}
+              {status === "changed" && (
+                <p role="status" className="text-primary">
+                  Senha alterada. Entre com a nova senha.
+                </p>
+              )}
               <Button className="w-full">Entrar</Button>
             </>
           ) : (
@@ -170,9 +180,18 @@ export default async function Admin({
           </span>
           <h1 className="font-serif text-xl sm:text-3xl">Minha agenda</h1>
         </div>
-        <form action={logout}>
-          <Button variant="outline">Sair</Button>
-        </form>
+        <div className="flex flex-col items-center gap-1 sm:flex-row sm:gap-4">
+          <Link
+            href="/admin/senha"
+            prefetch={false}
+            className="py-2 text-sm font-semibold text-primary"
+          >
+            Alterar senha
+          </Link>
+          <form action={logout}>
+            <Button variant="outline">Sair</Button>
+          </form>
+        </div>
       </header>
       <nav className="grid grid-cols-4 rounded-xl border bg-card p-1">
         {tabs.map(([key, title]) => (
@@ -271,7 +290,10 @@ export default async function Admin({
                   Atualizar
                 </a>
               </div>
-              <details key={active.map(b=>b.id).join(",")} className="rounded-xl border border-primary/40 bg-card p-4">
+              <details
+                key={active.map((b) => b.id).join(",")}
+                className="rounded-xl border border-primary/40 bg-card p-4"
+              >
                 <summary className="cursor-pointer font-semibold text-primary">
                   <Plus size={17} className="mr-2 inline" />
                   Agendamento manual
@@ -306,8 +328,9 @@ export default async function Admin({
                       {b.guestName || "Cliente"}
                     </h3>
                     <p className="text-stone-300">
-                      {b.service.name} · {b.duration} min ·{" "}
-                      {money(b.priceCents ?? 0)}
+                      {b.service.name} · {b.duration} min
+                      {(b.priceCents ?? 0) > 0 &&
+                        " · " + money(b.priceCents ?? 0)}
                     </p>
                   </div>
                   {b.guestPhone && (
@@ -506,8 +529,8 @@ export default async function Admin({
           {dateField}
           <h2 className="font-serif text-2xl">Preços dos serviços</h2>
           <p>
-            Deixe o valor em branco para mostrar “A consultar”. Os preços das
-            reservas existentes serão mantidos.
+            Deixe o valor em branco para ocultar o preço. Os preços das reservas
+            existentes serão mantidos.
           </p>
           {services.map((s) => (
             <label

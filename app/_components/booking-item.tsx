@@ -99,7 +99,7 @@ const BookingItem = ({ booking }: BookingItemProps) => {
               </Badge>
               <h3 className="font-semibold">{booking.service.name}</h3>
               <span className="text-xs text-stone-300">
-                {booking.duration} min · {money(cost)}
+                {booking.duration} min{cost > 0 && " · " + money(cost)}
               </span>
 
               <div className="flex items-center gap-2">
